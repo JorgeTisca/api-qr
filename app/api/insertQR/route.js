@@ -24,14 +24,34 @@ export async function POST(req) {
             );
         }
 
-        const nuevo = await prisma.asistenciaPensionados.create({
+        const existente = await prisma.asistenciaPensionados.findFirst({
+            where: { INTERNO },
+        });
+
+        if (existente) {
+            return new Response(
+                JSON.stringify({
+                    duplicado: true,
+                    INTERNO,
+                    mensaje: "Esta persona ya tiene registrada su asistencia",
+                }),
+                { status: 200 }
+            );
+        }
+
+        await prisma.asistenciaPensionados.create({
             data: {
                 INTERNO,
                 FECHA: new Date(),
             },
         });
 
-        return new Response(JSON.stringify(nuevo), { status: 200 });
+        const total = await prisma.asistenciaPensionados.count();
+
+        return new Response(
+            JSON.stringify({ duplicado: false, INTERNO, total }),
+            { status: 200 }
+        );
     } catch (err) {
         console.error("Error insertQR:", err);
         return new Response(
@@ -45,5 +65,14 @@ export async function POST(req) {
 }
 
 export async function GET() {
-    return new Response("Ruta insertqr activa", { status: 200 });
+    try {
+        const total = await prisma.asistenciaPensionados.count();
+        return new Response(JSON.stringify({ total }), { status: 200 });
+    } catch (err) {
+        console.error("Error GET insertQR:", err);
+        return new Response(
+            JSON.stringify({ error: "No se pudo obtener el total", details: err.message }),
+            { status: 500 }
+        );
+    }
 }
